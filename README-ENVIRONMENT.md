@@ -19,8 +19,13 @@ Generate one:
 # Linux / macOS
 openssl rand -base64 64
 
-# Windows (PowerShell)
--join ((48..57)+(65..90)+(97..122) | Get-Random -Count 64 | ForEach-Object {[char]$_})
+# Windows (PowerShell) — cryptographically secure
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 64
+$rng.GetBytes($bytes)
+$secret = [Convert]::ToBase64String($bytes)
+$rng.Dispose()
+$secret
 ```
 
 Set it:
@@ -69,7 +74,7 @@ postgres://user:pass@host:5432/db  ->  jdbc:postgresql://host:5432/db
 | `PORT` | `8080` | HTTP port |
 | `JWT_EXPIRATION` | `86400000` | Access-token lifetime in **milliseconds** (default 24h) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,https://sentinelauditfrontend.vercel.app` | Comma-separated browser origins allowed to call the API. Set this to your real frontend origin(s) in production |
-| `REGISTRATION_ENABLED` | `true` | Public self-service signup. Set `false` for a restricted demo: the backend then rejects `POST /api/auth/register` with `403` and `GET /api/auth/config` reports `registrationEnabled=false` so the UI hides the form. Existing-user login is unaffected. This is **not** tenant isolation — see "Limitations" |
+| `REGISTRATION_ENABLED` | `true` | Public self-service signup. Set `false` for a restricted deployment: the backend rejects `POST /api/auth/register` with `403` and `GET /api/auth/config` reports `registrationEnabled=false` so the UI hides the form. Existing-user login is unaffected. Disabling signup does not create an administrator-provisioning API; see "Administrator-managed accounts" below. |
 
 ## Minimal run
 
@@ -82,6 +87,61 @@ export DATABASE_PASSWORD="postgres"      # <-- your real password
 cd backend
 ./gradlew bootRun
 ```
+
+
+## Administrator-managed accounts (public registration disabled)
+
+The current application has no dedicated admin-only user-creation endpoint or
+UI. When `REGISTRATION_ENABLED=false`, accounts must be provisioned directly
+in PostgreSQL by a trusted operator. The `users.password` column must contain
+a BCrypt hash, not a plain-text password. `UserService.login()` verifies the
+submitted password with `PasswordEncoder.matches()`; a plain-text database
+value causes authentication to fail.
+
+Generate a BCrypt hash using the backend's existing Spring Security library.
+For a one-off local operation, temporarily create
+`backend/src/test/java/com/sentinelaudit/backend/PasswordHashGeneratorTest.java`:
+
+```java
+package com.sentinelaudit.backend;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+class PasswordHashGeneratorTest {
+    @Test
+    void generatePasswordHash() {
+        String password = "ReplaceWithTheTemporaryPassword";
+        System.out.println("BCrypt hash: " +
+                new BCryptPasswordEncoder().encode(password));
+    }
+}
+```
+
+From the `backend/` directory, run:
+
+```powershell
+.\gradlew.bat test --tests "com.sentinelaudit.backend.PasswordHashGeneratorTest" --info
+```
+
+Copy the generated hash from the test output and use it in the insert below.
+Use the actual user details and a unique email address:
+
+```sql
+INSERT INTO users (full_name, email, password, role)
+VALUES ('Full Name', 'person@example.com', '<GENERATED_BCRYPT_HASH>', 'USER');
+```
+
+Verify that the stored password begins with `$2a$` or `$2b$` and has 60
+characters. Never insert the plain-text password. Delete the temporary test
+class after use and do not commit it. Deliver the initial password to the
+user through a secure channel.
+
+**Authorization limitation:** The current `SecurityConfig` protects endpoints
+by requiring a valid JWT, but it does not enforce ADMIN role authorization.
+The `role` column is not, by itself, an authorization control. Do not expose
+an account-creation API to users until explicit server-side admin role checks
+are implemented.
 
 ## SentinelAudit Assistant (optional, read-only RAG)
 
@@ -230,5 +290,6 @@ To inspect the schema Hibernate expects, see the entities under
 | Assistant chat returns 503 "temporarily unavailable" | Provider error (HTTP error, timeout, or empty response) | The 503 body now carries `data.code` and `data.reference`; the backend log line `Assistant 503 code=… ref=… cause=…` names the failure class. For a timeout (`ResourceAccessException`), raise `ASSISTANT_LLM_TIMEOUT_SECONDS` (Gemini 3.8 Flash can take 60s+ for a tool-using turn) |
 | Assistant answers every question with "not enough evidence" | Knowledge index is empty | Index once: set `ASSISTANT_INDEXING_ALLOW_API=true`, call `POST /api/assistant/reindex`, then set it back to `false`. Startup logs print `ASSISTANT_DIAG indexing …` when the index stays empty |
 | Gemini 400 `INVALID_ARGUMENT` on chat | Unsupported `GEMINI_MODEL` id | Use a currently supported chat model, e.g. `gemini-3.8-flash` |
-| `POST /api/auth/register` returns 403 | Registration disabled | Expected when `REGISTRATION_ENABLED=false`; set it to `true` to allow self-service signup |
+| `POST /api/auth/register` returns 403 | Registration disabled | Expected when `REGISTRATION_ENABLED=false`; provision accounts through the documented operator workflow or set it to `true` only if public signup is intended |
+| Login returns 401 and logs `Encoded password does not look like BCrypt` | The `users.password` field contains plain text or a malformed hash | Generate a BCrypt hash with the backend PasswordEncoder and update that account's password value in PostgreSQL |
 | `/api/assistant/reindex` returns 403 | Re-index API disabled | Set `ASSISTANT_INDEXING_ALLOW_API=true` (deliberate: any authenticated user may then re-index) |

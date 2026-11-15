@@ -1,210 +1,287 @@
-SentinelAudit – Secure Enterprise Audit Logger
+# SentinelAudit – Secure Enterprise Audit Logger
 
-1. About the Application
+SentinelAudit is a centralized audit logging application designed to record, store, monitor, and review user activities within an organization.
 
-SentinelAudit is a centralized audit logging application that records, stores and monitors user activities within an organization.
+It helps organizations maintain activity records, track user actions, review changes, and monitor system operations through a centralized dashboard.
 
-It helps administrators maintain audit records, track user actions, review changes and monitor system activities from a single dashboard.
+## Features
 
-What the Application Does
+- **User Authentication:** Secure login using JWT-based authentication.
+- **Audit Logging:** Records and maintains user activity logs.
+- **Activity Monitoring:** Provides a centralized dashboard for reviewing activities.
+- **Search and Filtering:** Helps users find relevant audit records.
+- **Version History:** Supports reviewing recorded changes.
+- **AI Assistant:** Provides audit-related assistance using a retrieval-augmented generation (RAG) workflow when configured.
+- **Controlled Registration:** Supports disabling public registration and provisioning accounts through the database.
 
-- Records and manages user activities.
-- Provides user authentication.
-- Maintains centralized audit logs.
-- Displays audit records through an administrator dashboard.
-- Supports searching and filtering audit records.
-- Provides version history to review recorded changes.
-- Includes an AI Assistant interface for audit-related assistance.
+## Technology Stack
 
----
+| Component | Technologies |
+|---|---|
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| Backend | Java 21, Spring Boot, Spring Security, Spring Data JPA |
+| Database | PostgreSQL |
+| Authentication | JWT, BCrypt |
+| Build Tools | npm, Gradle |
+| AI Integration | Gemini / OpenAI-compatible APIs |
 
-2. Technology Stack
+## Project Structure
 
-Frontend
-
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-
-Backend
-
-- Java 21
-- Spring Boot
-- Spring Security
-- Spring Data JPA
-- Gradle
-
-Database
-
-- PostgreSQL
-
----
-
-3. System Requirements
-
-Install the following software before running the application:
-
-Software| Requirement
-Operating System| Windows 10/11 or Linux
-Node.js| LTS version
-npm| Included with Node.js
-Java JDK| 21
-PostgreSQL| Installed and running
-IDE| VS Code / IntelliJ IDEA
-Browser| Chrome / Edge
-
----
-
-4. Project Structure
-
+```text
 SentinelAudit/
 │
 ├── frontend/
 │   ├── src/
 │   ├── public/
 │   ├── package.json
-│   ├── next.config.*
-│   └── .env.local
+│   └── next.config.js
 │
 ├── backend/
 │   ├── src/
-│   │   └── main/
-│   │       ├── java/
-│   │       └── resources/
+│   │   ├── main/
+│   │   └── test/
 │   ├── build.gradle
-│   ├── settings.gradle
 │   ├── gradlew
-│   └── gradlew.bat
+│   ├── gradlew.bat
+│   ├── Dockerfile
+│   └── start-local.ps1
 │
-└── README.md
+├── database/
+│
+├── README.md
+├── README-ENVIRONMENT.md
+└── PROTOTYPE_AUDIT.md
+```
 
----
+## System Requirements
 
-5. Frontend Setup
+Install the following before running the application:
 
-Step 1: Install Dependencies
+- Windows 10/11 or Linux
+- Node.js LTS and npm
+- Java JDK 21
+- PostgreSQL
+- VS Code or IntelliJ IDEA
+- Chrome, Edge, or another modern browser
 
-Open the terminal inside the frontend folder.
+## Installation and Setup
 
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Rahulkagita/SENTINEL-AUDIT-final.git
+cd SENTINEL-AUDIT-final
+```
+
+### 2. Database Setup
+
+Install and start PostgreSQL.
+
+Create the application database:
+
+```sql
+CREATE DATABASE sentinelaudit;
+```
+
+The backend uses Spring Data JPA and Hibernate to manage the database schema.
+
+### 3. Backend Configuration
+
+Create a file named `.env.local` inside the `backend/` directory.
+
+Add the following configuration:
+
+```env
+JWT_SECRET=<YOUR_BASE64_SECRET>
+DATABASE_URL=jdbc:postgresql://localhost:5432/sentinelaudit
+DATABASE_USERNAME=postgres
+DATABASE_PASSWORD=<YOUR_POSTGRES_PASSWORD>
+REGISTRATION_ENABLED=false
+CORS_ALLOWED_ORIGINS=http://localhost:3000
+```
+
+Generate a secure JWT secret using PowerShell:
+
+```powershell
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 64
+$rng.GetBytes($bytes)
+$secret = [Convert]::ToBase64String($bytes)
+$rng.Dispose()
+$secret
+```
+
+Copy the generated value into `JWT_SECRET`.
+
+Keep the same secret between local restarts. Never commit or share environment files or secrets.
+
+### 4. Start the Backend
+
+On Windows, open PowerShell:
+
+```powershell
+cd backend
+.\start-local.ps1
+```
+
+The script loads the backend environment configuration and starts Spring Boot.
+
+Backend URL:
+
+```text
+http://localhost:8080
+```
+
+For Linux/macOS, configure the required environment variables and run:
+
+```bash
+cd backend
+./gradlew bootRun
+```
+
+### 5. Frontend Setup
+
+Open another terminal:
+
+```bash
 cd frontend
 npm install
-
-Step 2: Configure Environment Variables
-
-Create a ".env.local" file inside the frontend folder.
-
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8080/api
-NEXT_PUBLIC_APP_ENV=development
-
-Step 3: Start Frontend
-
 npm run dev
+```
 
 Open the application:
 
+```text
 http://localhost:3000
+```
 
----
+The frontend uses the Next.js API proxy configuration. For local development, the proxy target defaults to `http://localhost:8080`. Configure `API_PROXY_TARGET` when using a different backend address.
 
-6. Backend Setup
+## Running the Complete Application
 
-Step 1: Install Java
+Start the application in this order:
 
-Install Java JDK 21 and verify:
+1. Start PostgreSQL.
+2. Start the Spring Boot backend.
+3. Start the Next.js frontend.
+4. Open `http://localhost:3000`.
+5. Sign in using an existing account.
 
-java -version
+Both frontend and backend must be running for the complete local application to work.
 
-Step 2: Configure PostgreSQL
+## User Authentication and Account Management
 
-Install PostgreSQL and start the PostgreSQL server.
+SentinelAudit supports JWT-based authentication and BCrypt password verification.
 
-Create a database named:
+Public registration can be disabled using:
 
-CREATE DATABASE sentinelaudit;
+```env
+REGISTRATION_ENABLED=false
+```
 
-Step 3: Configure Database Environment Variables
+When disabled:
+- Public registration is unavailable.
+- The frontend displays a message asking users to contact the administrator.
+- Existing users can still sign in.
+- Accounts must be provisioned by a trusted operator.
 
-Configure the following variables for the backend:
+### Administrator-Managed Account Creation
 
-DATABASE_URL=jdbc:postgresql://localhost:5432/sentinelaudit
-DATABASE_USERNAME=postgres
-DATABASE_PASSWORD=your_postgresql_password
+The current implementation does not include a dedicated administrator account-creation API or dashboard.
 
-Replace the password with your actual PostgreSQL password.
+When public registration is disabled, a trusted operator can create accounts directly in PostgreSQL.
 
-Step 4: Navigate to Backend
+**Important:** Passwords must be stored as BCrypt hashes, never as plain-text values.
 
-cd backend
+The login service verifies passwords using Spring Security's `PasswordEncoder.matches()`.
 
-Step 5: Start Spring Boot Backend
+For account provisioning instructions and BCrypt hash generation, see [README-ENVIRONMENT.md](README-ENVIRONMENT.md).
 
-On Windows:
+> Role-based administrator authorization for a dedicated account-creation endpoint is not currently implemented. Do not expose such an endpoint without server-side ADMIN role checks.
 
-.\gradlew.bat bootRun
+## AI Assistant Configuration
 
-On Linux:
+SentinelAudit includes an optional AI Assistant based on a RAG workflow.
 
-./gradlew bootRun
+It can use supported model providers such as:
 
-The backend will start at:
+- Google Gemini
+- OpenAI-compatible APIs
 
-http://localhost:8080
+The assistant uses a curated knowledge corpus and supported read-only database queries.
 
----
+AI functionality requires appropriate provider configuration. Without a configured provider, the rest of the application remains available.
 
-7. Running the Complete Application
+See [README-ENVIRONMENT.md](README-ENVIRONMENT.md) for the complete assistant configuration.
 
-Follow these steps:
+## Application URLs
 
-1. Start the PostgreSQL database.
-2. Open the backend folder in IntelliJ IDEA.
-3. Configure the database environment variables.
-4. Run the Spring Boot backend.
-5. Open the frontend folder in VS Code.
-6. Install dependencies using "npm install".
-7. Start the frontend using "npm run dev".
-8. Open "http://localhost:3000" in your browser.
+| Component | Local Address |
+|---|---|
+| Frontend | http://localhost:3000 |
+| Backend | http://localhost:8080 |
+| PostgreSQL | localhost:5432 |
 
-Make sure both frontend and backend are running simultaneously.
+## Build Commands
 
----
+### Frontend
 
-8. Application Access
-
-Component| Local URL
-Frontend| http://localhost:3000
-Backend| http://localhost:8080
-PostgreSQL| localhost:5432
-
----
-
-9. Build Commands
-
-Frontend Production Build
-
+```bash
+cd frontend
 npm run build
+```
 
-Backend Build
+### Backend
 
+Windows:
+
+```powershell
+cd backend
 .\gradlew.bat clean build
+```
 
-The backend executable JAR is generated inside:
+Linux/macOS:
 
+```bash
+cd backend
+./gradlew clean build
+```
+
+The backend JAR is generated inside:
+
+```text
 backend/build/libs/
+```
 
----
+## Deployment
 
-10. Database Configuration
+The application can be deployed using separate frontend and backend hosting services.
 
-The application uses PostgreSQL to store and manage application data and audit records.
+- **Frontend:** Vercel
+- **Backend:** Railway
+- **Database:** Railway PostgreSQL or another supported PostgreSQL provider
 
-The backend connects to PostgreSQL through Spring Data JPA and Hibernate.
+Production environment variables must be configured through the hosting platforms. Never upload local `.env` files or secrets to GitHub.
 
-The database schema is managed through the application's JPA configuration.
+See [README-ENVIRONMENT.md](README-ENVIRONMENT.md) for environment configuration details.
 
----
+## Security Notes
 
-11. Conclusion
+- JWT authentication protects secured API endpoints.
+- BCrypt is used for password verification.
+- Public registration can be disabled.
+- Sensitive configuration is maintained through environment variables.
+- AI provider keys must remain backend-only.
+- Database credentials and JWT secrets must never be committed to the repository.
+- Administrator-specific authorization must be implemented before exposing administrator-only operations.
 
-SentinelAudit provides a centralized platform for recording and managing organizational activities. It combines a Next.js frontend, Spring Boot backend and PostgreSQL database to support audit logging, activity monitoring and administrative management.
+## Documentation
+
+| Document | Description |
+|---|---|
+| [README-ENVIRONMENT.md](README-ENVIRONMENT.md) | Environment variables, configuration, account provisioning, and troubleshooting |
+| [PROTOTYPE_AUDIT.md](PROTOTYPE_AUDIT.md) | Prototype and audit documentation |
+
+## Conclusion
+
+SentinelAudit combines a Next.js frontend, Spring Boot backend, and PostgreSQL database to provide a centralized audit logging and activity monitoring platform. Its authentication, audit management, version history, and optional AI-assisted functionality support organizational activity tracking and review.
